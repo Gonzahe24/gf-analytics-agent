@@ -3,3 +3,17 @@ venv/
 __pycache__/
 *.pyc
 .vscode/
+
+# Scraped game data (large files, 131MB+)
+game_data/
+
+# Temporary exploration/debug scripts and their outputs
+explore_api.py
+explore_detail.py
+explore_site.py
+fetch_classes.py
+rebuild_titles.py
+all_schemas.json
+api_captures.json
+site_detail.json
+site_structure.json

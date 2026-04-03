@@ -1,8 +1,9 @@
 import os
+from pathlib import Path
 import psycopg2
 from dotenv import load_dotenv
 
-load_dotenv()
+load_dotenv(Path(__file__).parent / ".env")
 
 
 def get_connection():
@@ -28,30 +29,40 @@ def execute_query(sql: str) -> list[dict]:
         conn.close()
 
 
-def get_table_schemas() -> str:
-    """Obtiene el esquema de todas las tablas para darle contexto a Claude."""
+def get_table_list() -> str:
+    """Obtiene solo la lista de tablas (para que Claude pida detalle si necesita)."""
     conn = get_connection()
     try:
         with conn.cursor() as cur:
             cur.execute("""
-                SELECT table_name, column_name, data_type
-                FROM information_schema.columns
+                SELECT table_name
+                FROM information_schema.tables
                 WHERE table_schema = 'public'
-                ORDER BY table_name, ordinal_position
+                ORDER BY table_name
             """)
+            tables = [r[0] for r in cur.fetchall()]
+            return ", ".join(tables)
+    finally:
+        conn.close()
+
+
+def get_table_schema(table_name: str) -> str:
+    """Obtiene el esquema de una tabla específica."""
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            cur.execute("""
+                SELECT column_name, data_type
+                FROM information_schema.columns
+                WHERE table_schema = 'public' AND table_name = %s
+                ORDER BY ordinal_position
+            """, (table_name,))
             rows = cur.fetchall()
-
-            schemas = {}
-            for table, column, dtype in rows:
-                if table not in schemas:
-                    schemas[table] = []
-                schemas[table].append(f"  {column} ({dtype})")
-
-            result = []
-            for table, columns in schemas.items():
-                result.append(f"TABLE {table}:")
-                result.extend(columns)
-                result.append("")
-            return "\n".join(result)
+            if not rows:
+                return f"Tabla '{table_name}' no encontrada"
+            lines = [f"TABLE {table_name}:"]
+            for col, dtype in rows:
+                lines.append(f"  {col} ({dtype})")
+            return "\n".join(lines)
     finally:
         conn.close()
